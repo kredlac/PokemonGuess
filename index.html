@@ -1072,7 +1072,12 @@
     let audioCtx = null;
     let bestScore = 0;
     let lastRoundIds = [];
-    let readOptionTimers = [];
+    let speechRun = 0;
+    let speechPoll = null;
+    let speechNext = null;
+    let activeUtterance = null;
+    let voiceLocked = false;
+    let chosenVoice = null;
 
     try {
       bestScore = parseInt(localStorage.getItem('pokemon_quiz_best_8') || '0', 10) || 0;
@@ -1171,36 +1176,119 @@
       notes.forEach((n, i) => playTone(n, i === 4 ? 0.55 : 0.16, 'triangle', times[i], 0.17));
     }
 
+    // Safari can return its voices asynchronously, and the order can change.
+    // Choose one Apple/local Taiwanese voice and keep it for the entire page session.
+    function getPreferredVoice() {
+      if (voiceLocked) return chosenVoice;
+      const voices = window.speechSynthesis.getVoices();
+      const isAppleDevice = /iPhone|iPad|iPod|Macintosh/.test(navigator.userAgent);
+      const language = (v) => (v.lang || '').toLowerCase().replace(/_/g, '-');
+      const identity = (v) => (v.name + ' ' + v.voiceURI).toLowerCase();
+      const apple = (v) => /apple|siri|meijia|mei-jia|美佳/.test(identity(v));
+      const native = (v) => !/google|microsoft|online|cloud/.test(identity(v)) &&
+        (v.localService === true || apple(v));
+      const taiwan = (v) => /^(zh-tw|zh-hant-tw|cmn-tw)$/.test(language(v));
+      const score = (v) => (apple(v) ? 30 : 0) +
+        (/siri/.test(identity(v)) ? 80 : 0) +
+        (/premium|enhanced|高品質|進階/.test(identity(v)) ? 15 : 0) +
+        (/meijia|mei-jia|美佳/.test(identity(v)) ? 10 : 0) +
+        (v.default ? 5 : 0);
+      const candidates = voices.filter(v => taiwan(v) && native(v))
+        .sort((a,b) => score(b) - score(a));
+      chosenVoice = candidates[0] || (!isAppleDevice
+        ? voices.find(v => taiwan(v) && v.default) || voices.find(taiwan)
+        : null) || null;
+      // If Safari has not exposed any matching voice, keep its zh-TW system
+      // default rather than switching to another voice halfway through playing.
+      voiceLocked = true;
+      return chosenVoice;
+    }
+
     function clearOptionHighlights() {
-      readOptionTimers.forEach((t) => clearTimeout(t));
-      readOptionTimers = [];
       document.querySelectorAll('.option-btn').forEach((b) => b.classList.remove('option-reading'));
     }
 
     function stopSpeech() {
+      speechRun += 1;
+      clearInterval(speechPoll);
+      clearTimeout(speechNext);
+      speechPoll = speechNext = null;
       clearOptionHighlights();
       try {
         if ('speechSynthesis' in window) window.speechSynthesis.cancel();
       } catch (e) {}
+      activeUtterance = null;
     }
 
-    function speakText(text) {
-      if (!soundEnabled) return;
-      try {
-        if (!('speechSynthesis' in window)) return;
-        window.speechSynthesis.cancel();
-        const utter = new SpeechSynthesisUtterance(text);
+    // Speak one option at a time, instead of queueing four utterances at once.
+    // Highlight immediately before each utterance and retain a reference until
+    // it completes. A polling fallback handles missing WebKit speech events.
+    function speakSequence(items) {
+      stopSpeech();
+      if (!soundEnabled || !items.length || !('speechSynthesis' in window)) return;
+      const synth = window.speechSynthesis;
+      const run = speechRun;
+      const voice = getPreferredVoice();
+      let index = 0;
+      const playNext = () => {
+        if (run !== speechRun || !soundEnabled) return;
+        clearOptionHighlights();
+        if (index >= items.length) return;
+        const item = items[index++];
+        if (item.button && !item.button.isConnected) return;
+        const utter = new SpeechSynthesisUtterance(item.text);
         utter.lang = 'zh-TW';
         utter.rate = 0.92;
-        utter.pitch = 1.1;
-        const voices = window.speechSynthesis.getVoices();
-        const zhTwVoice = voices.find((v) => v.lang && v.lang.toLowerCase().includes('zh-tw'));
-        const zhVoice = voices.find((v) => v.lang && v.lang.toLowerCase().startsWith('zh'));
-        if (zhTwVoice) utter.voice = zhTwVoice;
-        else if (zhVoice) utter.voice = zhVoice;
-        window.speechSynthesis.speak(utter);
-      } catch (e) {}
+        utter.pitch = 1.0;
+        if (voice) utter.voice = voice;
+        activeUtterance = utter;
+        let completed = false;
+        let heardStart = false;
+        const began = Date.now();
+        const finish = (failed = false) => {
+          if (completed || run !== speechRun) return;
+          completed = true;
+          clearInterval(speechPoll);
+          speechPoll = null;
+          activeUtterance = null;
+          if (failed) {
+            clearOptionHighlights();
+            return;
+          }
+          const delay = item.button ? Math.max(80, 350 - (Date.now() - began)) : 0;
+          speechNext = setTimeout(playNext, delay);
+        };
+        if (item.button) item.button.classList.add('option-reading');
+        utter.onstart = () => {
+          if (run !== speechRun || completed) return;
+          heardStart = true;
+          if (item.button) item.button.classList.add('option-reading');
+        };
+        utter.onend = () => finish();
+        utter.onerror = () => finish(true);
+        speechPoll = setInterval(() => {
+          if (run !== speechRun || completed) return;
+          const elapsed = Date.now() - began;
+          if (synth.speaking) heardStart = true;
+          if (!synth.speaking && !synth.pending &&
+              ((heardStart && elapsed >= 350) || elapsed >= 2500)) {
+            finish();
+          } else if (elapsed > Math.max(7000, item.text.length * 450 + 4000)) {
+            // A stuck synthesizer should not leave the option highlighted forever.
+            stopSpeech();
+          }
+        }, 100);
+        try { synth.speak(utter); } catch (e) { finish(true); }
+      };
+      playNext();
     }
+
+    function speakText(text, button = null) {
+      speakSequence([{text, button}]);
+    }
+
+    // Warm up voice discovery before the first user interaction without speaking.
+    if ('speechSynthesis' in window) window.speechSynthesis.getVoices();
 
     function shuffle(arr) {
       const a = arr.slice();
@@ -1386,10 +1474,7 @@
           e.stopPropagation();
           e.preventDefault();
           sfxClick();
-          clearOptionHighlights();
-          btn.classList.add('option-reading');
-          speakText(choice.name);
-          readOptionTimers.push(setTimeout(() => btn.classList.remove('option-reading'), 1200));
+          speakText(choice.name, btn);
         };
         miniSpeak.addEventListener('click', readSingle);
         miniSpeak.addEventListener('keydown', (e) => {
@@ -1405,12 +1490,8 @@
 
       nextBtn.textContent = currentIndex === 7 ? '看結果！' : '下一題';
 
-      // Auto-read clues softly
-      setTimeout(() => {
-        if (!questionSolved && quizScreen && !quizScreen.classList.contains('hidden')) {
-          readCurrentClues();
-        }
-      }, 280);
+      // Speak in the original start/next click gesture (important for Safari).
+      readCurrentClues();
     }
 
     function readCurrentClues() {
@@ -1424,37 +1505,11 @@
     function readCurrentOptions() {
       const buttons = Array.from(document.querySelectorAll('.option-btn'));
       if (!buttons.length || !soundEnabled) return;
-      stopSpeech();
       ensureAudio();
-
-      try {
-        if (!('speechSynthesis' in window)) return;
-        const voices = window.speechSynthesis.getVoices();
-        const zhTwVoice = voices.find((v) => v.lang && v.lang.toLowerCase().includes('zh-tw'));
-        const zhVoice = voices.find((v) => v.lang && v.lang.toLowerCase().startsWith('zh'));
-
-        buttons.forEach((btn, idx) => {
-          const name = btn.dataset.name || btn.textContent;
-          const utter = new SpeechSynthesisUtterance(`第${idx + 1}個，${name}`);
-          utter.lang = 'zh-TW';
-          utter.rate = 0.9;
-          utter.pitch = 1.1;
-          if (zhTwVoice) utter.voice = zhTwVoice;
-          else if (zhVoice) utter.voice = zhVoice;
-
-          utter.onstart = () => {
-            document.querySelectorAll('.option-btn').forEach((b) => b.classList.remove('option-reading'));
-            btn.classList.add('option-reading');
-          };
-          utter.onend = () => {
-            btn.classList.remove('option-reading');
-          };
-          utter.onerror = () => {
-            btn.classList.remove('option-reading');
-          };
-          window.speechSynthesis.speak(utter);
-        });
-      } catch (e) {}
+      speakSequence(buttons.map((btn, idx) => ({
+        text: `第${idx + 1}個，${btn.dataset.name || btn.textContent}`,
+        button: btn
+      })));
     }
 
     function revealShadow() {
