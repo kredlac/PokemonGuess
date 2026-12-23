@@ -1076,8 +1076,6 @@
     let speechPoll = null;
     let speechNext = null;
     let activeUtterance = null;
-    let voiceLocked = false;
-    let chosenVoice = null;
 
     try {
       bestScore = parseInt(localStorage.getItem('pokemon_quiz_best_8') || '0', 10) || 0;
@@ -1176,34 +1174,6 @@
       notes.forEach((n, i) => playTone(n, i === 4 ? 0.55 : 0.16, 'triangle', times[i], 0.17));
     }
 
-    // Safari can return its voices asynchronously, and the order can change.
-    // Choose one Apple/local Taiwanese voice and keep it for the entire page session.
-    function getPreferredVoice() {
-      if (voiceLocked) return chosenVoice;
-      const voices = window.speechSynthesis.getVoices();
-      const isAppleDevice = /iPhone|iPad|iPod|Macintosh/.test(navigator.userAgent);
-      const language = (v) => (v.lang || '').toLowerCase().replace(/_/g, '-');
-      const identity = (v) => (v.name + ' ' + v.voiceURI).toLowerCase();
-      const apple = (v) => /apple|siri|meijia|mei-jia|美佳/.test(identity(v));
-      const native = (v) => !/google|microsoft|online|cloud/.test(identity(v)) &&
-        (v.localService === true || apple(v));
-      const taiwan = (v) => /^(zh-tw|zh-hant-tw|cmn-tw)$/.test(language(v));
-      const score = (v) => (apple(v) ? 30 : 0) +
-        (/siri/.test(identity(v)) ? 80 : 0) +
-        (/premium|enhanced|高品質|進階/.test(identity(v)) ? 15 : 0) +
-        (/meijia|mei-jia|美佳/.test(identity(v)) ? 10 : 0) +
-        (v.default ? 5 : 0);
-      const candidates = voices.filter(v => taiwan(v) && native(v))
-        .sort((a,b) => score(b) - score(a));
-      chosenVoice = candidates[0] || (!isAppleDevice
-        ? voices.find(v => taiwan(v) && v.default) || voices.find(taiwan)
-        : null) || null;
-      // If Safari has not exposed any matching voice, keep its zh-TW system
-      // default rather than switching to another voice halfway through playing.
-      voiceLocked = true;
-      return chosenVoice;
-    }
-
     function clearOptionHighlights() {
       document.querySelectorAll('.option-btn').forEach((b) => b.classList.remove('option-reading'));
     }
@@ -1228,7 +1198,6 @@
       if (!soundEnabled || !items.length || !('speechSynthesis' in window)) return;
       const synth = window.speechSynthesis;
       const run = speechRun;
-      const voice = getPreferredVoice();
       let index = 0;
       const playNext = () => {
         if (run !== speechRun || !soundEnabled) return;
@@ -1240,7 +1209,7 @@
         utter.lang = 'zh-TW';
         utter.rate = 0.92;
         utter.pitch = 1.0;
-        if (voice) utter.voice = voice;
+        // Leave voice unset: let Safari choose its system-default zh-TW voice.
         activeUtterance = utter;
         let completed = false;
         let heardStart = false;
@@ -1286,9 +1255,6 @@
     function speakText(text, button = null) {
       speakSequence([{text, button}]);
     }
-
-    // Warm up voice discovery before the first user interaction without speaking.
-    if ('speechSynthesis' in window) window.speechSynthesis.getVoices();
 
     function shuffle(arr) {
       const a = arr.slice();
