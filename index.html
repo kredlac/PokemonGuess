@@ -1,0 +1,1646 @@
+<!DOCTYPE html>
+<html lang="zh-Hant-TW">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>寶可夢猜猜看（8題）</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.9.3/dist/confetti.browser.min.js"></script>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@500;700;900&display=swap');
+
+    body {
+      font-family: 'Noto Sans TC', 'PingFang TC', 'Microsoft JhengHei', sans-serif;
+      background: linear-gradient(160deg, #fff8e7 0%, #e0f4ff 55%, #ffeef2 100%);
+      min-height: 100vh;
+      overflow-x: hidden;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    .btn-bouncy {
+      transition: transform 0.14s cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 0.14s ease, background-color 0.2s ease;
+    }
+    .btn-bouncy:active:not(:disabled) {
+      transform: translateY(3px) scale(0.97);
+    }
+
+    .silhouette {
+      filter: brightness(0) saturate(100%) contrast(1000%);
+      opacity: 0.92;
+      transition: filter 0.6s ease, transform 0.5s cubic-bezier(0.34, 1.56, 0.64, 1);
+    }
+    .revealed {
+      filter: none;
+      opacity: 1;
+      transform: scale(1.06);
+      transition: filter 0.5s ease, transform 0.55s cubic-bezier(0.34, 1.56, 0.64, 1);
+    }
+
+    @keyframes floatSlow {
+      0%, 100% { transform: translateY(0px); }
+      50% { transform: translateY(-10px); }
+    }
+    .float-slow {
+      animation: floatSlow 2.8s ease-in-out infinite;
+    }
+
+    @keyframes wobble {
+      0%, 100% { transform: rotate(0deg); }
+      20% { transform: rotate(-10deg); }
+      40% { transform: rotate(10deg); }
+      60% { transform: rotate(-6deg); }
+      80% { transform: rotate(6deg); }
+    }
+    .wobble {
+      animation: wobble 0.6s ease-in-out;
+    }
+
+    @keyframes popIn {
+      0% { transform: scale(0.75); opacity: 0; }
+      70% { transform: scale(1.05); opacity: 1; }
+      100% { transform: scale(1); opacity: 1; }
+    }
+    .pop-in {
+      animation: popIn 0.38s cubic-bezier(0.34, 1.56, 0.64, 1) forwards;
+    }
+
+    @keyframes shakeSoft {
+      0%, 100% { transform: translateX(0); }
+      25% { transform: translateX(-8px); }
+      50% { transform: translateX(8px); }
+      75% { transform: translateX(-4px); }
+    }
+    .shake-soft {
+      animation: shakeSoft 0.38s ease-in-out;
+    }
+
+    .option-reading {
+      transform: scale(1.04);
+      border-color: #F59E0B !important;
+      background-color: #FEF3C7 !important;
+      box-shadow: 0 0 0 4px rgba(251, 191, 36, 0.38);
+    }
+  </style>
+</head>
+<body class="text-slate-800 select-none">
+
+  <div class="max-w-3xl mx-auto px-4 py-5 sm:py-7 min-h-screen flex flex-col">
+
+    <!-- Top Header -->
+    <header class="flex items-center justify-between gap-3 mb-4">
+      <button id="home-btn" class="btn-bouncy flex items-center gap-2 bg-white/90 hover:bg-white px-3.5 py-2 rounded-2xl shadow-sm border-2 border-amber-200 cursor-pointer">
+        <svg class="w-7 h-7 shrink-0" viewBox="0 0 64 64" fill="none">
+          <circle cx="32" cy="32" r="29" fill="#FFFFFF" stroke="#1E293B" stroke-width="4.5"/>
+          <path d="M3 32 A29 29 0 0 1 61 32 Z" fill="#EF4444" stroke="#1E293B" stroke-width="4.5"/>
+          <line x1="3" y1="32" x2="61" y2="32" stroke="#1E293B" stroke-width="4.5"/>
+          <circle cx="32" cy="32" r="9.5" fill="#FFFFFF" stroke="#1E293B" stroke-width="4.5"/>
+          <circle cx="32" cy="32" r="4" fill="#E2E8F0"/>
+        </svg>
+        <span class="font-black text-base sm:text-lg text-slate-800 whitespace-nowrap">寶可夢猜猜看</span>
+      </button>
+
+      <div class="flex items-center gap-2">
+        <div id="score-pill" class="hidden bg-amber-100 border-2 border-amber-300 text-amber-900 font-black px-3.5 py-1.5 rounded-2xl text-sm sm:text-base whitespace-nowrap">
+          答對 <span id="score-count">0</span> 題
+        </div>
+        <button id="sound-toggle" class="btn-bouncy bg-white/90 hover:bg-white border-2 border-sky-200 px-3 py-2 rounded-2xl shadow-sm font-bold text-sm text-sky-900 flex items-center gap-1.5 cursor-pointer" aria-label="切換聲音">
+          <svg id="sound-icon-on" class="w-5 h-5 text-sky-600" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+            <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
+            <path d="M15.54 8.46a5 5 0 0 1 0 7.07"></path>
+            <path d="M19.07 4.93a10 10 0 0 1 0 14.14"></path>
+          </svg>
+          <svg id="sound-icon-off" class="w-5 h-5 text-slate-400 hidden" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+            <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
+            <line x1="23" y1="9" x2="17" y2="15"></line>
+            <line x1="17" y1="9" x2="23" y2="15"></line>
+          </svg>
+          <span id="sound-label" class="hidden sm:inline">聲音開</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- Progress Pokéballs (shown during quiz) -->
+    <div id="progress-wrap" class="hidden mb-5">
+      <div class="flex items-center justify-between gap-1 sm:gap-2 bg-white/80 px-3 py-2.5 rounded-2xl border-2 border-white shadow-sm" id="progress-balls"></div>
+    </div>
+
+    <!-- Main Container -->
+    <main class="flex-1 flex flex-col justify-center">
+
+      <!-- WELCOME SCREEN -->
+      <section id="welcome-screen" class="pop-in bg-white/95 rounded-[2rem] border-4 border-amber-200 shadow-xl p-6 sm:p-10 text-center">
+        <div class="flex justify-center mb-5">
+          <div class="relative w-32 h-32 sm:w-40 sm:h-40 float-slow flex items-center justify-center">
+            <div class="absolute inset-0 bg-amber-200/50 rounded-full blur-xl"></div>
+            <svg class="relative w-28 h-28 sm:w-36 sm:h-36 drop-shadow-md" viewBox="0 0 120 120" fill="none">
+              <circle cx="60" cy="60" r="52" fill="#FFFFFF" stroke="#1E293B" stroke-width="7"/>
+              <path d="M8 60 A52 52 0 0 1 112 60 Z" fill="#EF4444" stroke="#1E293B" stroke-width="7"/>
+              <path d="M26 36 C32 24, 46 20, 56 20" stroke="#FCA5A5" stroke-width="7" stroke-linecap="round"/>
+              <line x1="8" y1="60" x2="112" y2="60" stroke="#1E293B" stroke-width="7"/>
+              <circle cx="60" cy="60" r="17" fill="#FFFFFF" stroke="#1E293B" stroke-width="7"/>
+              <circle cx="60" cy="60" r="8" fill="#FDE047" stroke="#1E293B" stroke-width="4"/>
+            </svg>
+          </div>
+        </div>
+
+        <h1 class="text-3xl sm:text-5xl font-black text-slate-900 tracking-tight mb-3">
+          寶可夢猜猜看
+        </h1>
+        <p class="text-lg sm:text-xl font-bold text-slate-600 mb-4 leading-relaxed">
+          進階挑戰來囉！每次會從 <span class="text-sky-600 font-black">50 隻不同世代</span> 的可愛寶可夢中，<br class="hidden sm:inline"/>
+          隨機抽出 <span class="text-rose-500 font-black">8 題</span>，每次玩都不一樣喔！
+        </p>
+        <div class="inline-block mb-5 bg-purple-100 border-2 border-purple-300 text-purple-900 font-black px-4 py-1.5 rounded-full text-sm sm:text-base">
+          50 隻可愛大集合 ・ 含紅寶石世代與完整伊布家族
+        </div>
+
+        <div id="best-score-badge" class="hidden inline-block mb-6 bg-emerald-100 border-2 border-emerald-300 text-emerald-900 font-black px-4 py-1.5 rounded-full text-sm sm:text-base">
+          最高紀錄：答對 <span id="best-score-val">0</span> / 8 題
+        </div>
+
+        <div class="flex flex-col sm:flex-row items-center justify-center gap-3">
+          <button id="start-btn" class="btn-bouncy w-full sm:w-auto px-10 py-4 rounded-3xl bg-gradient-to-b from-amber-300 to-amber-400 hover:from-amber-200 hover:to-amber-300 border-b-[6px] border-amber-600 text-slate-900 font-black text-2xl shadow-lg cursor-pointer">
+            開始玩！
+          </button>
+        </div>
+
+        <p class="mt-5 text-sm font-medium text-slate-500">
+          可以按「聽提示」和「唸選項」用聽的，也能點每個選項旁邊的小喇叭喔
+        </p>
+      </section>
+
+      <!-- QUIZ SCREEN -->
+      <section id="quiz-screen" class="hidden">
+        <div class="bg-white/95 rounded-[2rem] border-4 border-sky-200 shadow-xl p-5 sm:p-7">
+
+          <!-- Question Top Bar -->
+          <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
+            <span class="bg-sky-100 text-sky-900 border-2 border-sky-300 font-black px-4 py-1 rounded-full text-base sm:text-lg">
+              第 <span id="q-number">1</span> / 8 題
+            </span>
+            <div class="flex items-center gap-2">
+              <span id="gen-badge" class="hidden font-black px-3 py-1 rounded-full text-sm border-2 bg-indigo-100 border-indigo-300 text-indigo-900"></span>
+              <span id="type-badge" class="hidden font-black px-3.5 py-1 rounded-full text-sm border-2"></span>
+            </div>
+          </div>
+
+          <!-- Mystery Showcase -->
+          <div class="grid grid-cols-1 md:grid-cols-12 gap-5 items-center mb-6">
+            <!-- Left: Mystery Box / Silhouette / Reveal -->
+            <div class="md:col-span-5 flex flex-col items-center">
+              <div id="pokemon-stage" class="relative w-52 h-52 sm:w-60 sm:h-60 rounded-[2rem] bg-gradient-to-br from-amber-50 via-white to-sky-50 border-4 border-dashed border-amber-300 flex items-center justify-center overflow-hidden shadow-inner">
+                <!-- Hidden mystery state -->
+                <div id="mystery-cover" class="flex flex-col items-center justify-center text-center p-4">
+                  <svg class="w-24 h-24 mb-2" viewBox="0 0 100 100" fill="none">
+                    <circle cx="50" cy="50" r="42" fill="#F8FAFC" stroke="#CBD5E1" stroke-width="6"/>
+                    <path d="M8 50 A42 42 0 0 1 92 50 Z" fill="#FCA5A5" stroke="#CBD5E1" stroke-width="6"/>
+                    <line x1="8" y1="50" x2="92" y2="50" stroke="#CBD5E1" stroke-width="6"/>
+                    <circle cx="50" cy="50" r="14" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="6"/>
+                    <text x="50" y="57" text-anchor="middle" fill="#64748B" font-size="22" font-weight="900">?</text>
+                  </svg>
+                  <span class="font-black text-slate-500 text-lg">猜猜我是誰？</span>
+                </div>
+
+                <!-- Real Artwork (silhouette or full color) -->
+                <img id="pokemon-img" alt="寶可夢圖片" class="hidden w-44 h-44 sm:w-52 sm:h-52 object-contain pointer-events-none select-none" />
+
+                <!-- Fallback SVG if external image fails -->
+                <div id="pokemon-fallback" class="hidden flex-col items-center justify-center text-center p-4">
+                  <div id="fallback-circle" class="w-28 h-28 rounded-full flex items-center justify-center border-4 border-white shadow-md mb-2">
+                    <span id="fallback-initial" class="text-4xl font-black text-white"></span>
+                  </div>
+                  <span id="fallback-name" class="font-black text-2xl text-slate-800"></span>
+                </div>
+              </div>
+
+              <!-- Helper action buttons under image -->
+              <div class="flex flex-wrap items-center justify-center gap-2 mt-3">
+                <button id="speak-btn" class="btn-bouncy bg-sky-100 hover:bg-sky-200 border-2 border-sky-300 text-sky-900 font-black px-3.5 py-2 rounded-2xl text-sm sm:text-base flex items-center gap-1.5 cursor-pointer whitespace-nowrap">
+                  <svg class="w-4 h-4 sm:w-5 sm:h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                    <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
+                    <path d="M15.54 8.46a5 5 0 0 1 0 7.07"></path>
+                  </svg>
+                  聽提示
+                </button>
+                <button id="speak-options-btn" class="btn-bouncy bg-amber-100 hover:bg-amber-200 border-2 border-amber-300 text-amber-900 font-black px-3.5 py-2 rounded-2xl text-sm sm:text-base flex items-center gap-1.5 cursor-pointer whitespace-nowrap">
+                  <svg class="w-4 h-4 sm:w-5 sm:h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                    <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
+                    <path d="M15.54 8.46a5 5 0 0 1 0 7.07"></path>
+                    <path d="M19.07 4.93a10 10 0 0 1 0 14.14"></path>
+                  </svg>
+                  唸選項
+                </button>
+                <button id="shadow-btn" class="btn-bouncy bg-purple-100 hover:bg-purple-200 border-2 border-purple-300 text-purple-900 font-black px-3.5 py-2 rounded-2xl text-sm sm:text-base flex items-center gap-1.5 cursor-pointer whitespace-nowrap">
+                  <svg class="w-4 h-4 sm:w-5 sm:h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path>
+                    <circle cx="12" cy="12" r="3"></circle>
+                  </svg>
+                  看影子
+                </button>
+              </div>
+            </div>
+
+            <!-- Right: 3 Kid-Friendly Clues -->
+            <div class="md:col-span-7 flex flex-col gap-3">
+              <div class="text-sm font-black text-amber-700 tracking-wide">
+                小提示
+              </div>
+              <div id="clues-container" class="flex flex-col gap-2.5"></div>
+
+              <!-- Feedback Banner -->
+              <div id="feedback-box" class="hidden mt-1 rounded-2xl p-3.5 border-2 font-black text-base sm:text-lg text-center"></div>
+            </div>
+          </div>
+
+          <!-- 4 Big Choice Buttons -->
+          <div id="options-grid" class="grid grid-cols-1 sm:grid-cols-2 gap-3.5 mb-3"></div>
+
+          <!-- Next Button (appears after answering correctly) -->
+          <div id="next-wrap" class="hidden flex justify-center mt-4">
+            <button id="next-btn" class="btn-bouncy w-full sm:w-auto px-10 py-3.5 rounded-3xl bg-gradient-to-b from-emerald-400 to-emerald-500 hover:from-emerald-300 hover:to-emerald-400 border-b-[6px] border-emerald-700 text-white font-black text-xl sm:text-2xl shadow-lg cursor-pointer">
+              下一題
+            </button>
+          </div>
+
+        </div>
+      </section>
+
+      <!-- RESULT SCREEN -->
+      <section id="result-screen" class="hidden pop-in bg-white/95 rounded-[2rem] border-4 border-amber-300 shadow-xl p-6 sm:p-8 text-center">
+        <h2 class="text-3xl sm:text-4xl font-black text-slate-900 mb-2">
+          全部完成啦！
+        </h2>
+        <p id="result-message" class="text-lg sm:text-xl font-bold text-amber-700 mb-5"></p>
+
+        <div class="inline-flex items-center gap-3 bg-amber-100 border-4 border-amber-300 rounded-3xl px-7 py-4 mb-6">
+          <span class="text-2xl sm:text-3xl font-black text-slate-800">答對</span>
+          <span id="final-score" class="text-4xl sm:text-5xl font-black text-rose-500">0</span>
+          <span class="text-2xl sm:text-3xl font-black text-slate-800">/ 8 題</span>
+        </div>
+
+        <div class="text-left mb-2 font-black text-slate-700 text-base">
+          點一下寶可夢，聽聽牠的名字：
+        </div>
+        <div id="collection-grid" class="grid grid-cols-2 sm:grid-cols-4 gap-3 mb-7"></div>
+
+        <button id="restart-btn" class="btn-bouncy w-full sm:w-auto px-10 py-4 rounded-3xl bg-gradient-to-b from-amber-300 to-amber-400 hover:from-amber-200 hover:to-amber-300 border-b-[6px] border-amber-600 text-slate-900 font-black text-2xl shadow-lg cursor-pointer">
+          再玩一次！
+        </button>
+      </section>
+
+    </main>
+  </div>
+
+  <script>
+    const POKEMON_DATA = [
+      {
+        id: 25,
+        gen: 1,
+        name: "皮卡丘",
+        type: "電屬性",
+        tags: ["yellow", "cute", "electric"],
+        color: "#FACC15",
+        badgeClass: "bg-yellow-100 border-yellow-400 text-yellow-900",
+        clues: [
+          "遇到硬梆梆的樹果，會用電流把果實烤熟再慢慢吃掉喔。",
+          "臉頰上有兩個可以儲存電力的小袋子，生氣時會劈哩啪啦！",
+          "耳朵尖端是黑黑的，尾巴折來折去長得很像一道閃電。"
+        ],
+        funFact: "皮卡丘會用尾巴當雷達，感受周圍的狀況喔！"
+      },
+      {
+        id: 54,
+        gen: 1,
+        name: "可達鴨",
+        type: "水屬性",
+        tags: ["yellow", "water", "cute", "funny"],
+        color: "#FBBF24",
+        badgeClass: "bg-amber-100 border-amber-400 text-amber-900",
+        clues: [
+          "平時看起來呆呆的，但頭痛痛到受不了的時候會突然變超強！",
+          "頭頂上只長著三根黑黑的小呆毛，常常兩手抱著自己的頭。",
+          "有一張扁扁的米色嘴巴，走路的時候搖搖晃晃的好可愛。"
+        ],
+        funFact: "每次發動超強念力後，可達鴨都會忘記發生過什麼事！"
+      },
+      {
+        id: 132,
+        gen: 1,
+        name: "百變怪",
+        type: "一般屬性",
+        tags: ["purple", "cute", "transform", "pink"],
+        color: "#C084FC",
+        badgeClass: "bg-purple-100 border-purple-400 text-purple-900",
+        clues: [
+          "身體像一團軟綿綿的果凍，可以變成任何牠看到的寶可夢。",
+          "不管變成誰，眼睛都還是兩顆小小的黑點，嘴巴像一條線！",
+          "笑起來的時候如果太放鬆，可能會不小心變回原本的樣子。"
+        ],
+        funFact: "晚上睡覺怕被攻擊的時候，百變怪會變成一顆石頭喔！"
+      },
+      {
+        id: 133,
+        gen: 1,
+        name: "伊布",
+        type: "一般屬性",
+        tags: ["eevee", "cute", "brown"],
+        color: "#D97706",
+        badgeClass: "bg-amber-100 border-amber-400 text-amber-900",
+        clues: [
+          "牠的身體裡藏著神奇的力量，長大後可以變成八種不同的樣子！",
+          "脖子周圍有一圈奶白色澎澎的軟毛，看起來像圍著小圍巾。",
+          "毛茸茸的尾巴尖端也是奶油色的，跟訓練家越來越像喔。"
+        ],
+        funFact: "伊布是最會適應環境的可愛寶可夢呢！"
+      },
+      {
+        id: 134,
+        gen: 1,
+        name: "水伊布",
+        type: "水屬性",
+        tags: ["eevee", "water", "blue"],
+        color: "#38BDF8",
+        badgeClass: "bg-sky-100 border-sky-400 text-sky-900",
+        clues: [
+          "牠是伊布家族的成員，身體裡的水分竟然可以融化進水裡隱藏自己！",
+          "脖子周圍長著白色波浪形的領子，背上有一排小魚鰭。",
+          "尾巴末端像美人魚的尾鰭一樣，游起泳來超級優雅。"
+        ],
+        funFact: "如果在水邊看到水面微微抖動，說不定水伊布就藏在那裡喔！"
+      },
+      {
+        id: 135,
+        gen: 1,
+        name: "雷伊布",
+        type: "電屬性",
+        tags: ["eevee", "electric", "yellow"],
+        color: "#EAB308",
+        badgeClass: "bg-yellow-100 border-yellow-400 text-yellow-900",
+        clues: [
+          "牠是伊布家族裡跑得超快、身體像刺刺閃電球一樣的成員！",
+          "生氣或嚇一跳的時候，全身黃色的毛會像尖刺一樣豎起來。",
+          "脖子有一圈尖尖刺刺的白色毛，尾巴短到幾乎看不見喔。"
+        ],
+        funFact: "雷伊布身上的毛髮帶電的時候會發出劈哩啪啦的聲音！"
+      },
+      {
+        id: 136,
+        gen: 1,
+        name: "火伊布",
+        type: "火屬性",
+        tags: ["eevee", "fire", "orange"],
+        color: "#F97316",
+        badgeClass: "bg-orange-100 border-orange-400 text-orange-900",
+        clues: [
+          "牠是伊布家族裡體溫最高、抱起來像暖暖大毛球的成員！",
+          "肚子裡有一個會一直發熱的火炎袋，呼出來的氣也熱呼呼的。",
+          "全身是橘紅色的，脖子和尾巴有超級蓬鬆的淡黃色大捲毛。"
+        ],
+        funFact: "火伊布的毛髮超級蓬鬆，在冬天抱著牠一定非常溫暖！"
+      },
+      {
+        id: 143,
+        gen: 1,
+        name: "卡比獸",
+        type: "一般屬性",
+        tags: ["big", "sleep", "cute"],
+        color: "#0F766E",
+        badgeClass: "bg-teal-100 border-teal-400 text-teal-900",
+        clues: [
+          "每天最喜歡吃得飽飽的，吃完馬上躺下來呼呼大睡。",
+          "圓滾滾的大肚子超級柔軟，睡覺時常常把路都擋住了！",
+          "眼睛總是瞇成一條細細的線，很少看到牠把眼睛張開喔。"
+        ],
+        funFact: "卡比獸的肚子結實到就算在上面跳來跳去也不會醒！"
+      },
+      {
+        id: 151,
+        gen: 1,
+        name: "夢幻",
+        type: "超能力屬性",
+        tags: ["pink", "cute", "legend", "psychic"],
+        color: "#F472B6",
+        badgeClass: "bg-pink-100 border-pink-400 text-pink-900",
+        clues: [
+          "牠是傳說中的可愛小寶可夢，可以學會各式各樣的神奇招式。",
+          "常常會隱形起來，所以平常大家很難發現牠飛在空中。",
+          "全身粉紅色小小隻的，有一條超級長、末端鼓鼓的細尾巴。"
+        ],
+        funFact: "夢幻個性非常愛玩，喜歡悄悄躲在樹林裡跟大家玩！"
+      },
+      {
+        id: 196,
+        gen: 2,
+        name: "太陽伊布",
+        type: "超能力屬性",
+        tags: ["eevee", "psychic", "purple", "pink"],
+        color: "#A855F7",
+        badgeClass: "bg-purple-100 border-purple-400 text-purple-900",
+        clues: [
+          "只有在白天曬著暖暖太陽的時候，伊布才會進化成這個樣子。",
+          "額頭正中間嵌著一顆紅紅的寶石，使用超能力時會發亮喔！",
+          "全身是溫柔的淡紫色，細細的尾巴末端分叉成兩條。"
+        ],
+        funFact: "太陽伊布的毛可以感受到風的流動，預知對手下一步動作！"
+      },
+      {
+        id: 197,
+        gen: 2,
+        name: "月伊布",
+        type: "惡屬性",
+        tags: ["eevee", "dark", "night"],
+        color: "#334155",
+        badgeClass: "bg-slate-200 border-slate-500 text-slate-900",
+        clues: [
+          "只有在夜晚沐浴著月光的時候，伊布才會進化成這個樣子。",
+          "全身黑漆漆的，在暗暗的晚上很不容易被發現喔。",
+          "額頭、耳朵、腿和尾巴上有會發光的黃色圓環花紋。"
+        ],
+        funFact: "生氣或興奮的時候，月伊布身上的黃色圓環會閃閃發亮！"
+      },
+      {
+        id: 393,
+        gen: 4,
+        name: "波加曼",
+        type: "水屬性",
+        tags: ["water", "blue", "cute", "bird"],
+        color: "#0EA5E9",
+        badgeClass: "bg-sky-100 border-sky-400 text-sky-900",
+        clues: [
+          "自尊心超級強，就算走路不小心跌倒了，也會馬上裝沒事站起來！",
+          "胸口有兩顆像白色小釦子一樣的圓點，看起來像穿著藍色小外套。",
+          "住在冷冷的水邊，最喜歡潛進海裡找好吃的東西喔。"
+        ],
+        funFact: "波加曼很不喜歡別人給牠食物，但其實偷偷很愛撒嬌呢！"
+      },
+      {
+        id: 470,
+        gen: 4,
+        name: "葉伊布",
+        type: "草屬性",
+        tags: ["eevee", "grass", "green"],
+        color: "#22C55E",
+        badgeClass: "bg-emerald-100 border-emerald-400 text-emerald-900",
+        clues: [
+          "牠是伊布家族裡最像植物、周圍總是空氣超級清新的成員！",
+          "會像花朵和樹葉一樣曬太陽進行光合作用，不太喜歡吵架。",
+          "長長的耳朵和尾巴末端，看起來就像一片尖尖的翠綠樹葉。"
+        ],
+        funFact: "葉伊布年紀輕的時候，聞起來像剛割過的青草香喔！"
+      },
+      {
+        id: 471,
+        gen: 4,
+        name: "冰伊布",
+        type: "冰屬性",
+        tags: ["eevee", "ice", "blue"],
+        color: "#06B6D4",
+        badgeClass: "bg-cyan-100 border-cyan-400 text-cyan-900",
+        clues: [
+          "牠是伊布家族裡會讓周圍下起亮晶晶細雪的成員！",
+          "額頭前面垂著兩條長長的淡藍色毛髮，像戴著可愛的髮飾。",
+          "身體上有深藍色的菱形花紋，可以把空氣凍成小冰晶。"
+        ],
+        funFact: "冰伊布非常優雅，生氣時會把自己的體溫降得冷冰冰的！"
+      },
+      {
+        id: 700,
+        gen: 6,
+        name: "仙子伊布",
+        type: "妖精屬性",
+        tags: ["eevee", "fairy", "pink", "cute"],
+        color: "#EC4899",
+        badgeClass: "bg-pink-100 border-pink-400 text-pink-900",
+        clues: [
+          "只要伊布跟訓練家變成超級超級好朋友，就會進化成這個樣子。",
+          "耳朵和脖子上綁著粉紅色蝴蝶結，還延伸出飄逸的長緞帶。",
+          "牠會用緞帶輕輕纏住對方的手，讓人覺得心情很平靜喔！"
+        ],
+        funFact: "仙子伊布的緞帶能傳遞溫柔的心情，讓大家都變得開心！"
+      },
+      {
+        id: 722,
+        gen: 7,
+        name: "木木梟",
+        type: "草／飛行屬性",
+        tags: ["grass", "bird", "cute", "green"],
+        color: "#65A30D",
+        badgeClass: "bg-lime-100 border-lime-500 text-lime-900",
+        clues: [
+          "身體圓滾滾的像一顆小麻糬，頭竟然可以轉來轉去看背後！",
+          "胸口別著一個小小的綠色蝴蝶結，其實那是兩片小葉子喔。",
+          "白天喜歡在太陽底下打瞌睡，晚上就會靜悄悄地飛起來。"
+        ],
+        funFact: "木木梟很喜歡鑽進訓練家的包包裡面睡午覺呢！"
+      },
+      {
+        id: 778,
+        gen: 7,
+        name: "謎擬Ｑ",
+        type: "幽靈／妖精屬性",
+        tags: ["cute", "yellow", "transform", "pink"],
+        color: "#CA8A04",
+        badgeClass: "bg-yellow-100 border-yellow-500 text-yellow-900",
+        clues: [
+          "牠很怕孤單，所以用破布畫了一張笑臉套在身上想交朋友。",
+          "故意把自己打扮得像一隻超受歡迎的黃色放電寶可夢！",
+          "真正的眼睛其實躲在破布肚子下面的兩個小黑洞裡喔。"
+        ],
+        funFact: "如果身上的布破掉了，謎擬Ｑ會超傷心並努力縫好它！"
+      },
+      {
+        id: 906,
+        gen: 9,
+        name: "新葉喵",
+        type: "草屬性",
+        tags: ["grass", "green", "cute", "cat"],
+        color: "#16A34A",
+        badgeClass: "bg-emerald-100 border-emerald-400 text-emerald-900",
+        clues: [
+          "個性有點愛撒嬌，如果訓練家只顧著陪別人，牠會小氣生悶氣喔！",
+          "牠會用軟軟的小手掌在空氣中揉揉搓搓，散發甜甜的香味。",
+          "全身是淺綠色毛茸茸的，臉上有深綠色的葉子面罩花紋。"
+        ],
+        funFact: "新葉喵散發出來的香氣能讓聞到的人放鬆心情！"
+      },
+      {
+        id: 909,
+        gen: 9,
+        name: "呆火鱷",
+        type: "火屬性",
+        tags: ["fire", "orange", "cute", "funny"],
+        color: "#EF4444",
+        badgeClass: "bg-red-100 border-red-400 text-red-900",
+        clues: [
+          "個性悠悠哉哉的，最喜歡趴在暖暖的岩石上曬太陽發呆！",
+          "全身紅紅的圓胖胖，頭頂上翹著一小撮黃色的捲毛。",
+          "嘴巴張開時，只看得到一顆可愛的小牙齒和白白的臉臉。"
+        ],
+        funFact: "呆火鱷的肚子上有一塊黃色方形鱗片，會吸收太陽的熱量！"
+      },
+      {
+        id: 925,
+        gen: 9,
+        name: "一家鼠",
+        type: "一般屬性",
+        tags: ["cute", "white", "family"],
+        color: "#94A3B8",
+        badgeClass: "bg-slate-100 border-slate-400 text-slate-800",
+        clues: [
+          "牠們不是單獨一隻喔，而是幾隻圓耳小白鼠一直黏在一起生活！",
+          "不管走到哪裡都會互相牽手、同步動作，超級團結。",
+          "遇到好吃的食物時，牠們會很公平地平均分給每一隻成員吃。"
+        ],
+        funFact: "一家鼠最喜歡整整齊齊排在一起搬東西回小家！"
+      }
+,
+      {
+        id: 1,
+        gen: 1,
+        name: "妙蛙種子",
+        type: "草／毒屬性",
+        tags: ["grass", "green", "cute"],
+        color: "#34D399",
+        badgeClass: "bg-emerald-100 border-emerald-400 text-emerald-900",
+        clues: [
+          "出生後背上就背著一顆大大的種子，會跟著身體一起長大喔。",
+          "曬太陽的時候，種子會吸收滿滿的營養和力氣！",
+          "用四隻小腳走路，身體是藍綠色的，會伸出長長藤蔓幫忙。"
+        ],
+        funFact: "妙蛙種子很喜歡在晴天打瞌睡曬太陽！"
+      },
+      {
+        id: 4,
+        gen: 1,
+        name: "小火龍",
+        type: "火屬性",
+        tags: ["fire", "orange", "cute"],
+        color: "#FB923C",
+        badgeClass: "bg-orange-100 border-orange-400 text-orange-900",
+        clues: [
+          "尾巴尖端一直燃燒著小火焰，火焰大小代表牠有沒有精神。",
+          "如果尾巴上的火焰滅掉了，可是非常危險的大事喔！",
+          "全身橘橘的，肚子是淺黃色，最喜歡暖暖乾燥的地方。"
+        ],
+        funFact: "開心搖尾巴的時候，小火龍的火焰會跳得特別旺！"
+      },
+      {
+        id: 7,
+        gen: 1,
+        name: "傑尼龜",
+        type: "水屬性",
+        tags: ["water", "blue", "cute"],
+        color: "#38BDF8",
+        badgeClass: "bg-sky-100 border-sky-400 text-sky-900",
+        clues: [
+          "背上的龜殼剛出生時軟軟的，長大後就會變得超級堅硬喔。",
+          "遇到危險會把手腳和頭縮進殼裡，再從嘴巴噴出好多水！",
+          "藍藍的身體配上捲捲的尾巴，游起泳來超級靈活。"
+        ],
+        funFact: "傑尼龜在水中游泳時，光滑的殼可以讓牠游得更快！"
+      },
+      {
+        id: 39,
+        gen: 1,
+        name: "胖丁",
+        type: "一般／妖精屬性",
+        tags: ["pink", "cute", "fairy", "sing"],
+        color: "#F472B6",
+        badgeClass: "bg-pink-100 border-pink-400 text-pink-900",
+        clues: [
+          "身體圓滾滾像一顆粉紅色氣球，眼睛大大的水汪汪。",
+          "頭頂上有一撮捲捲的毛，最喜歡拿著麥克風唱歌。",
+          "如果聽眾聽到睡著了，牠會氣噗噗地把大家的臉畫花喔！"
+        ],
+        funFact: "胖丁唱歌的時候會一直吸氣，不唱完是不會停下來的！"
+      },
+      {
+        id: 94,
+        gen: 1,
+        name: "耿鬼",
+        type: "幽靈／毒屬性",
+        tags: ["ghost", "purple", "funny"],
+        color: "#8B5CF6",
+        badgeClass: "bg-purple-100 border-purple-400 text-purple-900",
+        clues: [
+          "總是露出超級大又頑皮的笑容，常常躲在別人的影子裡。",
+          "如果周圍突然變得冷冷的，可能就是牠悄悄靠近囉！",
+          "身體圓圓胖胖的紫紫的，有一雙亮亮的紅眼睛。"
+        ],
+        funFact: "耿鬼最喜歡模仿別人的影子玩捉迷藏！"
+      },
+      {
+        id: 172,
+        gen: 2,
+        name: "皮丘",
+        type: "電屬性",
+        tags: ["yellow", "cute", "electric"],
+        color: "#FDE047",
+        badgeClass: "bg-yellow-100 border-yellow-400 text-yellow-900",
+        clues: [
+          "牠還不太會控制自己的電力，高興或嚇一跳就會不小心放電。",
+          "個頭比皮卡丘還要小一圈，兩隻耳朵大大的黑黑的。",
+          "脖子周圍有一圈短短的黑色圍巾花紋，臉頰有粉紅圓點！"
+        ],
+        funFact: "好幾隻皮丘碰在一起玩的時候，常常會把自己電到嚇一跳！"
+      },
+      {
+        id: 175,
+        gen: 2,
+        name: "波克比",
+        type: "妖精屬性",
+        tags: ["cute", "fairy", "white"],
+        color: "#F472B6",
+        badgeClass: "bg-pink-100 border-pink-400 text-pink-900",
+        clues: [
+          "身體包在白白的蛋殼裡面，上面畫著紅色和藍色的三角形。",
+          "大家都說牠的蛋殼裡裝滿了好多好多幸福和快樂喔！",
+          "頭頂上尖尖的像戴著小皇冠，常常開心地搖搖晃晃走路。"
+        ],
+        funFact: "如果能把睡著的波克比好好立起來，聽說就會帶來好運喔！"
+      },
+      {
+        id: 183,
+        gen: 2,
+        name: "瑪力露",
+        type: "水／妖精屬性",
+        tags: ["water", "blue", "cute", "fairy"],
+        color: "#3B82F6",
+        badgeClass: "bg-blue-100 border-blue-400 text-blue-900",
+        clues: [
+          "藍藍圓滾滾的身體像一顆水球，就算掉進急流也不會沉下去！",
+          "尾巴末端有一顆會浮在水面上的藍色小球，像游泳圈一樣。",
+          "大大的圓耳朵裡面是粉紅色的，最喜歡在河邊玩水。"
+        ],
+        funFact: "瑪力露會把尾巴的浮球當救生圈，安心在水裡找東西吃！"
+      },
+      {
+        id: 252,
+        gen: 3,
+        name: "木守宮",
+        type: "草屬性",
+        tags: ["grass", "green", "cute", "hoenn"],
+        color: "#16A34A",
+        badgeClass: "bg-emerald-100 border-emerald-400 text-emerald-900",
+        clues: [
+          "住在高高的大樹上，不管多滑的牆壁都能輕鬆黏上去爬。",
+          "嘴巴總是冷冷靜靜的，就算遇到比自己大的對手也不害怕！",
+          "全身綠綠的，肚子是紅色的，有一條深綠色的長大尾巴。"
+        ],
+        funFact: "木守宮的腳底有許多小勾勾，可以穩穩抓在樹幹上睡覺！"
+      },
+      {
+        id: 255,
+        gen: 3,
+        name: "火稚雞",
+        type: "火屬性",
+        tags: ["fire", "orange", "bird", "cute", "hoenn"],
+        color: "#FB923C",
+        badgeClass: "bg-orange-100 border-orange-400 text-orange-900",
+        clues: [
+          "身體圓圓軟綿綿像一隻毛茸茸的小雞，抱起來暖呼呼的！",
+          "肚子裡藏著一直在燃燒的小火袋，會從嘴巴噴出小火花。",
+          "全身是橘黃色的，頭頂上翹著三根像小火焰一樣的羽毛。"
+        ],
+        funFact: "因為還不太會穩穩走路，火稚雞常常會搖搖晃晃跌倒喔！"
+      },
+      {
+        id: 258,
+        gen: 3,
+        name: "水躍魚",
+        type: "水屬性",
+        tags: ["water", "blue", "cute", "hoenn"],
+        color: "#0EA5E9",
+        badgeClass: "bg-sky-100 border-sky-400 text-sky-900",
+        clues: [
+          "頭頂上的鰭像雷達一樣，可以感應風吹草動和水流的方向。",
+          "小小的身體力氣卻超級大，可以輕鬆推倒比自己還大的石頭！",
+          "藍藍的臉頰兩側長著橘色像小魚鰓一樣的星星形狀喔。"
+        ],
+        funFact: "睡覺的時候，水躍魚喜歡把自己埋進軟軟的泥巴裡面！"
+      },
+      {
+        id: 280,
+        gen: 3,
+        name: "拉魯拉絲",
+        type: "超能力／妖精屬性",
+        tags: ["psychic", "fairy", "green", "cute", "hoenn"],
+        color: "#34D399",
+        badgeClass: "bg-emerald-100 border-emerald-400 text-emerald-900",
+        clues: [
+          "牠可以用頭上的紅色角角感受到人類和寶可夢開不開心喔。",
+          "綠色的頭髮長長蓋住眼睛，看起來就像戴了一頂小帽子！",
+          "身體白白小小的像穿著小洋裝，最喜歡跟開朗的人在一起。"
+        ],
+        funFact: "如果感覺到有人生氣或難過，拉魯拉絲會趕快躲起來！"
+      },
+      {
+        id: 282,
+        gen: 3,
+        name: "沙奈朵",
+        type: "超能力／妖精屬性",
+        tags: ["psychic", "fairy", "green", "hoenn"],
+        color: "#10B981",
+        badgeClass: "bg-emerald-100 border-emerald-400 text-emerald-900",
+        clues: [
+          "身上像穿著長長的白色禮服，看起來像一位優雅的舞者。",
+          "胸口和後背有一個紅紅的、像愛心一樣的片狀器官。",
+          "為了保護最喜歡的訓練家，牠會用出所有的超能力幫忙喔！"
+        ],
+        funFact: "沙奈朵可以預知未來，保護訓練家不會遇到危險！"
+      },
+      {
+        id: 300,
+        gen: 3,
+        name: "向尾喵",
+        type: "一般屬性",
+        tags: ["pink", "cute", "cat", "hoenn"],
+        color: "#F472B6",
+        badgeClass: "bg-pink-100 border-pink-400 text-pink-900",
+        clues: [
+          "看到任何會晃來晃去的東西，牠就會忍不住一直追著跑！",
+          "有時候還會一直轉圈圈追自己的尾巴，追到頭暈暈的。",
+          "粉紅色和奶油色的身體，尾巴像綁著三顆毛球的可愛小棒子。"
+        ],
+        funFact: "向尾喵連飛舞的落葉都會超級認真的追好久喔！"
+      },
+      {
+        id: 311,
+        gen: 3,
+        name: "正電拍拍",
+        type: "電屬性",
+        tags: ["electric", "yellow", "cute", "red", "hoenn"],
+        color: "#EF4444",
+        badgeClass: "bg-red-100 border-red-400 text-red-900",
+        clues: [
+          "最喜歡幫好朋友加油打氣，會從手掌做出閃亮亮的電火花球！",
+          "臉頰上有紅紅的圓點，裡面畫著一個「加號」喔。",
+          "長長的耳朵和細細的尾巴末端都是鮮紅色的。"
+        ],
+        funFact: "看到夥伴努力的時候，正電拍拍會比誰都還大聲歡呼！"
+      },
+      {
+        id: 312,
+        gen: 3,
+        name: "負電拍拍",
+        type: "電屬性",
+        tags: ["electric", "yellow", "cute", "blue", "hoenn"],
+        color: "#3B82F6",
+        badgeClass: "bg-blue-100 border-blue-400 text-blue-900",
+        clues: [
+          "常和正電拍拍一起行動，兩隻手一碰就會噼啪放出閃亮的火花。",
+          "臉頰上有藍藍的圓點，裡面畫著一個「減號」喔。",
+          "長長的耳朵、小手掌和尾巴末端都是可愛的天藍色。"
+        ],
+        funFact: "就算輸了比賽，負電拍拍也會馬上幫大家加油打氣！"
+      },
+      {
+        id: 321,
+        gen: 3,
+        name: "吼鯨王",
+        type: "水屬性",
+        tags: ["water", "blue", "big", "hoenn"],
+        color: "#0284C7",
+        badgeClass: "bg-sky-100 border-sky-400 text-sky-900",
+        clues: [
+          "牠是海洋裡體型超級超級大的寶可夢，像一艘會游泳的大船！",
+          "跳起來再重重落到海面上時，會濺起像大樓一樣高的大水花。",
+          "全身深藍色、肚皮有白白的條紋，笑起來的眼睛小小的好可愛。"
+        ],
+        funFact: "吼鯨王一次可以游到超級深的海底找東西吃喔！"
+      },
+      {
+        id: 333,
+        gen: 3,
+        name: "青綿鳥",
+        type: "一般／飛行屬性",
+        tags: ["bird", "blue", "white", "cute", "hoenn"],
+        color: "#60A5FA",
+        badgeClass: "bg-sky-100 border-sky-400 text-sky-900",
+        clues: [
+          "一對白白胖胖的翅膀軟綿綿的，看起來就像蓬鬆的棉花糖！",
+          "很喜歡停在人類的頭頂上，讓人感覺好像戴了一頂雲朵帽子。",
+          "身體是漂亮的天藍色，頭上有兩根細細翹翹的羽毛。"
+        ],
+        funFact: "青綿鳥超愛乾淨，每天都會花時間整理羽毛保持雪白！"
+      },
+      {
+        id: 334,
+        gen: 3,
+        name: "七夕青鳥",
+        type: "龍／飛行屬性",
+        tags: ["bird", "blue", "white", "hoenn", "sing"],
+        color: "#38BDF8",
+        badgeClass: "bg-sky-100 border-sky-400 text-sky-900",
+        clues: [
+          "全身被又大又厚實的白色雲朵羽毛包圍，飛在天空像一朵白雲！",
+          "牠會用超級溫柔甜美的聲音唱歌，聽起來好像在作美夢一樣。",
+          "頭上長著兩根細細長長的淺藍色羽毛，尾羽也飄飄的。"
+        ],
+        funFact: "七夕青鳥喜歡用蓬鬆的翅膀輕輕抱住信任的訓練家喔！"
+      },
+      {
+        id: 350,
+        gen: 3,
+        name: "美納斯",
+        type: "水屬性",
+        tags: ["water", "elegant", "pink", "hoenn"],
+        color: "#EC4899",
+        badgeClass: "bg-pink-100 border-pink-400 text-pink-900",
+        clues: [
+          "大家都稱牠是「世界上最美麗的寶可夢」，常住在清澈的湖底。",
+          "身體長長細細像一條優雅的水蛇，尾巴上有像扇子一樣的藍色魚鰭。",
+          "身上有粉紅色與藍色的亮麗鱗片，頭上有飄逸的長長觸鬚。"
+        ],
+        funFact: "看到美納斯優雅游泳的樣子，大家生氣的心情都會不見喔！"
+      },
+      {
+        id: 370,
+        gen: 3,
+        name: "愛心魚",
+        type: "水屬性",
+        tags: ["water", "pink", "cute", "hoenn"],
+        color: "#FB7185",
+        badgeClass: "bg-rose-100 border-rose-400 text-rose-900",
+        clues: [
+          "整個身體長得剛剛好就是一顆粉紅色的愛心形狀！",
+          "住在暖暖的海邊珊瑚礁裡，常常成雙成對一起游來游去。",
+          "臉頰和嘴唇是白白淺粉紅的，小小一隻非常可愛。"
+        ],
+        funFact: "傳說只要幸運遇見愛心魚，就會永遠和喜歡的人在一起喔！"
+      },
+      {
+        id: 384,
+        gen: 3,
+        name: "烈空坐",
+        type: "龍／飛行屬性",
+        tags: ["green", "legend", "hoenn"],
+        color: "#059669",
+        badgeClass: "bg-emerald-100 border-emerald-500 text-emerald-900",
+        clues: [
+          "住在非常非常高的雲層上面，平常很少飛到地面來。",
+          "長長的綠色身體像一條帥氣的長龍，身上有黃色的圓環花紋。",
+          "是紅寶石世代非常出名的傳說寶可夢，愛吃天空中的隕石！"
+        ],
+        funFact: "只要聽到蓋歐卡和固拉多吵架，烈空坐就會飛下來勸架！"
+      },
+      {
+        id: 385,
+        gen: 3,
+        name: "基拉祈",
+        type: "鋼／超能力屬性",
+        tags: ["yellow", "cute", "legend", "hoenn"],
+        color: "#FBBF24",
+        badgeClass: "bg-amber-100 border-amber-400 text-amber-900",
+        clues: [
+          "傳說每隔一千年才醒來七天，只要對牠許願就有可能實現喔！",
+          "頭上長著像星星一樣黃黃的三角帽，上面貼著三張藍色許願籤。",
+          "小小一隻飄在空中，身後有兩條像白披風一樣飄飄的緞帶。"
+        ],
+        funFact: "基拉祈平常都把自己包在晶瑩的結晶裡睡甜甜的大覺！"
+      },
+      {
+        id: 417,
+        gen: 4,
+        name: "帕奇利茲",
+        type: "電屬性",
+        tags: ["electric", "white", "blue", "cute"],
+        color: "#38BDF8",
+        badgeClass: "bg-sky-100 border-sky-400 text-sky-900",
+        clues: [
+          "長得像一隻雪白可愛的小松鼠，背上有一條亮藍色的條紋。",
+          "有一條超級蓬鬆的大捲尾巴，有時會把電力藏在尾巴的毛球裡！",
+          "黃黃的臉頰會摩擦放出靜電，常常在樹枝上跳來跳去。"
+        ],
+        funFact: "帕奇利茲的毛髮常常帶電，掉出來的毛球也會劈哩啪啦的！"
+      },
+      {
+        id: 447,
+        gen: 4,
+        name: "利歐路",
+        type: "格鬥屬性",
+        tags: ["blue", "cute", "fighter"],
+        color: "#0284C7",
+        badgeClass: "bg-sky-100 border-sky-400 text-sky-900",
+        clues: [
+          "牠是路卡利歐還沒進化前的樣子，個頭小小卻精力十足！",
+          "能感覺到別人的「波導」，開心的時候身上的感覺也會閃亮亮。",
+          "身體藍黑相間，脖子上圍著一圈像黃色小領巾一樣的毛。"
+        ],
+        funFact: "利歐路跑得非常快，連翻山越嶺都可以跑上一整晚喔！"
+      },
+      {
+        id: 494,
+        gen: 5,
+        name: "比克提尼",
+        type: "超能力／火屬性",
+        tags: ["orange", "cute", "legend", "fire"],
+        color: "#F97316",
+        badgeClass: "bg-orange-100 border-orange-400 text-orange-900",
+        clues: [
+          "傳說只要有牠當夥伴的訓練家，不管是什麼比賽都能帶來勝利！",
+          "頭上的兩隻大耳朵折成一個大大的「Ｖ」字形狀喔。",
+          "小小隻的奶油色配上橘色手腳，背後還有兩隻小小白色翅膀。"
+        ],
+        funFact: "比克提尼會把滿滿的能量分享給好朋友，一起加油！"
+      },
+      {
+        id: 572,
+        gen: 5,
+        name: "泡沫栗鼠",
+        type: "一般屬性",
+        tags: ["white", "cute", "cat"],
+        color: "#94A3B8",
+        badgeClass: "bg-slate-100 border-slate-400 text-slate-800",
+        clues: [
+          "牠是超級愛乾淨的小潔癖，看到一點點灰塵就會用尾巴掃乾淨！",
+          "大大的圓耳朵和像毛刷一樣的蓬鬆尾巴，灰灰白白的超可愛。",
+          "牠常常會和夥伴互相幫忙梳理身上的毛髮喔。"
+        ],
+        funFact: "泡沫栗鼠最受不了髒髒的東西，每天都會打掃自己的窩！"
+      },
+      {
+        id: 813,
+        gen: 8,
+        name: "炎兔兒",
+        type: "火屬性",
+        tags: ["fire", "white", "orange", "cute"],
+        color: "#FB923C",
+        badgeClass: "bg-orange-100 border-orange-400 text-orange-900",
+        clues: [
+          "充滿活力一直跑來跑去，最喜歡用熱熱的腳踢東西玩！",
+          "鼻子上貼著一塊橘黃色的小貼布，耳朵長長白白的。",
+          "腳掌心藏著會發熱的火球袋，跑過的地方可能會冒出小火星喔。"
+        ],
+        funFact: "炎兔兒開心的時候會在原地一直蹦蹦跳跳暖身！"
+      },
+      {
+        id: 912,
+        gen: 9,
+        name: "潤水鴨",
+        type: "水屬性",
+        tags: ["water", "blue", "bird", "cute"],
+        color: "#0EA5E9",
+        badgeClass: "bg-sky-100 border-sky-400 text-sky-900",
+        clues: [
+          "超級注重自己的儀容，只要頭上的藍色頭髮亂掉了就會很在意！",
+          "牠會用翅膀上的透明油脂把頭髮梳得整整齊齊、亮晶晶的。",
+          "白白圓圓的身體配上一雙藍色小腳，走路挺起胸膛超神氣。"
+        ],
+        funFact: "潤水鴨最討厭泥巴和水滴沾到牠帥氣的髮型喔！"
+      },
+      {
+        id: 921,
+        gen: 9,
+        name: "布撥",
+        type: "電屬性",
+        tags: ["electric", "orange", "yellow", "cute"],
+        color: "#F97316",
+        badgeClass: "bg-orange-100 border-orange-400 text-orange-900",
+        clues: [
+          "橘橘圓滾滾的小鼠寶可夢，會用肉球摩擦臉頰來充電喔！",
+          "兩隻小手掌底下有會放電的可愛小肉墊。",
+          "頭上有一小撮翹翹的毛，害羞的時候會把臉揉來揉去。"
+        ],
+        funFact: "布撥會用充滿電的軟軟小手輕輕拍對手喔！"
+      }
+    ];
+
+    const ARTWORK_URL = (id) =>
+      `https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/other/official-artwork/${id}.png`;
+
+    // State
+    let questions = [];
+    let currentIndex = 0;
+    let firstTryResults = [];
+    let currentWrongCount = 0;
+    let questionSolved = false;
+    let shadowShown = false;
+    let soundEnabled = true;
+    let audioCtx = null;
+    let bestScore = 0;
+    let lastRoundIds = [];
+    let readOptionTimers = [];
+
+    try {
+      bestScore = parseInt(localStorage.getItem('pokemon_quiz_best_8') || '0', 10) || 0;
+    } catch (e) {
+      bestScore = 0;
+    }
+
+    // Elements
+    const welcomeScreen = document.getElementById('welcome-screen');
+    const quizScreen = document.getElementById('quiz-screen');
+    const resultScreen = document.getElementById('result-screen');
+    const progressWrap = document.getElementById('progress-wrap');
+    const progressBalls = document.getElementById('progress-balls');
+    const scorePill = document.getElementById('score-pill');
+    const scoreCount = document.getElementById('score-count');
+    const bestScoreBadge = document.getElementById('best-score-badge');
+    const bestScoreVal = document.getElementById('best-score-val');
+
+    const qNumber = document.getElementById('q-number');
+    const genBadge = document.getElementById('gen-badge');
+    const typeBadge = document.getElementById('type-badge');
+    const pokemonStage = document.getElementById('pokemon-stage');
+    const mysteryCover = document.getElementById('mystery-cover');
+    const pokemonImg = document.getElementById('pokemon-img');
+    const pokemonFallback = document.getElementById('pokemon-fallback');
+    const fallbackCircle = document.getElementById('fallback-circle');
+    const fallbackInitial = document.getElementById('fallback-initial');
+    const fallbackName = document.getElementById('fallback-name');
+
+    const cluesContainer = document.getElementById('clues-container');
+    const feedbackBox = document.getElementById('feedback-box');
+    const optionsGrid = document.getElementById('options-grid');
+    const nextWrap = document.getElementById('next-wrap');
+    const nextBtn = document.getElementById('next-btn');
+
+    const speakBtn = document.getElementById('speak-btn');
+    const speakOptionsBtn = document.getElementById('speak-options-btn');
+    const shadowBtn = document.getElementById('shadow-btn');
+    const soundToggle = document.getElementById('sound-toggle');
+    const soundIconOn = document.getElementById('sound-icon-on');
+    const soundIconOff = document.getElementById('sound-icon-off');
+    const soundLabel = document.getElementById('sound-label');
+
+    const finalScore = document.getElementById('final-score');
+    const resultMessage = document.getElementById('result-message');
+    const collectionGrid = document.getElementById('collection-grid');
+
+    // Audio helpers
+    function ensureAudio() {
+      if (!audioCtx) {
+        const AC = window.AudioContext || window.webkitAudioContext;
+        if (AC) audioCtx = new AC();
+      }
+      if (audioCtx && audioCtx.state === 'suspended') {
+        audioCtx.resume().catch(() => {});
+      }
+    }
+
+    function playTone(freq, duration, type = 'sine', delay = 0, vol = 0.14) {
+      if (!soundEnabled) return;
+      ensureAudio();
+      if (!audioCtx) return;
+      const now = audioCtx.currentTime + delay;
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      osc.type = type;
+      osc.frequency.setValueAtTime(freq, now);
+      gain.gain.setValueAtTime(0.001, now);
+      gain.gain.exponentialRampToValueAtTime(vol, now + 0.02);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + duration);
+      osc.connect(gain);
+      gain.connect(audioCtx.destination);
+      osc.start(now);
+      osc.stop(now + duration + 0.03);
+    }
+
+    function sfxClick() {
+      playTone(520, 0.08, 'triangle', 0, 0.12);
+    }
+
+    function sfxCorrect() {
+      playTone(523.25, 0.14, 'triangle', 0, 0.16);
+      playTone(659.25, 0.14, 'triangle', 0.1, 0.16);
+      playTone(783.99, 0.18, 'triangle', 0.2, 0.16);
+      playTone(1046.5, 0.34, 'sine', 0.3, 0.18);
+    }
+
+    function sfxWrong() {
+      playTone(280, 0.14, 'sine', 0, 0.12);
+      playTone(220, 0.2, 'sine', 0.11, 0.12);
+    }
+
+    function sfxVictory() {
+      const notes = [523.25, 659.25, 783.99, 659.25, 1046.5];
+      const times = [0, 0.12, 0.24, 0.38, 0.5];
+      notes.forEach((n, i) => playTone(n, i === 4 ? 0.55 : 0.16, 'triangle', times[i], 0.17));
+    }
+
+    function clearOptionHighlights() {
+      readOptionTimers.forEach((t) => clearTimeout(t));
+      readOptionTimers = [];
+      document.querySelectorAll('.option-btn').forEach((b) => b.classList.remove('option-reading'));
+    }
+
+    function stopSpeech() {
+      clearOptionHighlights();
+      try {
+        if ('speechSynthesis' in window) window.speechSynthesis.cancel();
+      } catch (e) {}
+    }
+
+    function speakText(text) {
+      if (!soundEnabled) return;
+      try {
+        if (!('speechSynthesis' in window)) return;
+        window.speechSynthesis.cancel();
+        const utter = new SpeechSynthesisUtterance(text);
+        utter.lang = 'zh-TW';
+        utter.rate = 0.92;
+        utter.pitch = 1.1;
+        const voices = window.speechSynthesis.getVoices();
+        const zhTwVoice = voices.find((v) => v.lang && v.lang.toLowerCase().includes('zh-tw'));
+        const zhVoice = voices.find((v) => v.lang && v.lang.toLowerCase().startsWith('zh'));
+        if (zhTwVoice) utter.voice = zhTwVoice;
+        else if (zhVoice) utter.voice = zhVoice;
+        window.speechSynthesis.speak(utter);
+      } catch (e) {}
+    }
+
+    function shuffle(arr) {
+      const a = arr.slice();
+      for (let i = a.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [a[i], a[j]] = [a[j], a[i]];
+      }
+      return a;
+    }
+
+    function updateBestScoreBadge() {
+      if (bestScore > 0) {
+        bestScoreVal.textContent = String(bestScore);
+        bestScoreBadge.classList.remove('hidden');
+      }
+    }
+
+    function renderProgress() {
+      progressBalls.innerHTML = '';
+      for (let i = 0; i < 8; i++) {
+        const dot = document.createElement('div');
+        const isCurrent = i === currentIndex && !questionSolved;
+        const status = firstTryResults[i];
+        let bg = 'bg-slate-200 border-slate-300 text-slate-500';
+        let content = String(i + 1);
+        if (status === true) {
+          bg = 'bg-amber-300 border-amber-500 text-amber-950';
+          content = '★';
+        } else if (status === false) {
+          bg = 'bg-emerald-300 border-emerald-500 text-emerald-950';
+          content = '✓';
+        } else if (isCurrent) {
+          bg = 'bg-rose-400 border-rose-600 text-white scale-110 shadow-md';
+        }
+        dot.className = `w-7 h-7 sm:w-9 sm:h-9 rounded-full border-2 font-black text-xs sm:text-sm flex items-center justify-center transition-all ${bg}`;
+        dot.textContent = content;
+        progressBalls.appendChild(dot);
+      }
+      const correctCount = firstTryResults.filter((r) => r === true).length;
+      scoreCount.textContent = String(correctCount);
+    }
+
+    function showScreen(name) {
+      stopSpeech();
+      welcomeScreen.classList.add('hidden');
+      quizScreen.classList.add('hidden');
+      resultScreen.classList.add('hidden');
+      if (name === 'welcome') {
+        welcomeScreen.classList.remove('hidden');
+        progressWrap.classList.add('hidden');
+        scorePill.classList.add('hidden');
+        updateBestScoreBadge();
+      } else if (name === 'quiz') {
+        quizScreen.classList.remove('hidden');
+        progressWrap.classList.remove('hidden');
+        scorePill.classList.remove('hidden');
+      } else if (name === 'result') {
+        resultScreen.classList.remove('hidden');
+        progressWrap.classList.add('hidden');
+        scorePill.classList.add('hidden');
+      }
+    }
+
+    function pickRandomQuestions() {
+      const fresh = shuffle(POKEMON_DATA.filter((p) => !lastRoundIds.includes(p.id)));
+      const repeated = shuffle(POKEMON_DATA.filter((p) => lastRoundIds.includes(p.id)));
+      const combined = [...fresh, ...repeated].slice(0, 8);
+      const selected = shuffle(combined);
+      lastRoundIds = selected.map((p) => p.id);
+      return selected;
+    }
+
+    function startGame() {
+      ensureAudio();
+      sfxClick();
+      questions = pickRandomQuestions();
+      currentIndex = 0;
+      firstTryResults = new Array(8).fill(null);
+      showScreen('quiz');
+      loadQuestion();
+    }
+
+    function resetStageImage(p) {
+      pokemonImg.classList.add('hidden');
+      pokemonImg.classList.remove('silhouette', 'revealed');
+      pokemonFallback.classList.add('hidden');
+      pokemonFallback.classList.remove('flex');
+      mysteryCover.classList.remove('hidden');
+      pokemonStage.classList.remove('border-solid', 'border-emerald-400', 'bg-white');
+      pokemonStage.classList.add('border-dashed', 'border-amber-300');
+
+      pokemonImg.dataset.failed = '0';
+      pokemonImg.onerror = () => {
+        pokemonImg.dataset.failed = '1';
+        if (shadowShown || questionSolved) {
+          pokemonImg.classList.add('hidden');
+          showFallback(p, !questionSolved);
+        }
+      };
+      pokemonImg.src = ARTWORK_URL(p.id);
+    }
+
+    function showFallback(p, isSilhouette) {
+      fallbackCircle.style.backgroundColor = isSilhouette ? '#1E293B' : p.color;
+      fallbackInitial.textContent = isSilhouette ? '?' : p.name.slice(0, 1);
+      fallbackName.textContent = isSilhouette ? '猜猜看' : p.name;
+      pokemonFallback.classList.remove('hidden');
+      pokemonFallback.classList.add('flex');
+    }
+
+    function loadQuestion() {
+      const p = questions[currentIndex];
+      currentWrongCount = 0;
+      questionSolved = false;
+      shadowShown = false;
+
+      qNumber.textContent = String(currentIndex + 1);
+      genBadge.classList.add('hidden');
+      typeBadge.classList.add('hidden');
+      feedbackBox.classList.add('hidden');
+      nextWrap.classList.add('hidden');
+      shadowBtn.disabled = false;
+      shadowBtn.classList.remove('opacity-50', 'cursor-not-allowed');
+      shadowBtn.innerHTML = `
+        <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path>
+          <circle cx="12" cy="12" r="3"></circle>
+        </svg>
+        看影子`;
+
+      resetStageImage(p);
+      renderProgress();
+
+      // Clues
+      cluesContainer.innerHTML = '';
+      p.clues.forEach((clue, idx) => {
+        const card = document.createElement('div');
+        card.className = 'pop-in flex items-start gap-3 bg-amber-50/90 border-2 border-amber-200 rounded-2xl px-4 py-3';
+        card.style.animationDelay = `${idx * 70}ms`;
+        const num = document.createElement('span');
+        num.className = 'w-7 h-7 shrink-0 rounded-full bg-amber-300 text-amber-950 font-black text-sm flex items-center justify-center mt-0.5';
+        num.textContent = String(idx + 1);
+        const text = document.createElement('p');
+        text.className = 'font-bold text-slate-800 text-base sm:text-lg leading-snug';
+        text.textContent = clue;
+        card.appendChild(num);
+        card.appendChild(text);
+        cluesContainer.appendChild(card);
+      });
+
+      // Choices (1 right + 3 smart distractors sharing similar tags/generation)
+      const similar = shuffle(POKEMON_DATA.filter((item) =>
+        item.id !== p.id && item.tags.some((t) => p.tags.includes(t))
+      ));
+      const others = shuffle(POKEMON_DATA.filter((item) =>
+        item.id !== p.id && !similar.some((sim) => sim.id === item.id)
+      ));
+      const distractors = [...similar, ...others].slice(0, 3);
+      const choices = shuffle([p, ...distractors]);
+
+      optionsGrid.innerHTML = '';
+      choices.forEach((choice, idx) => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'btn-bouncy option-btn relative bg-white hover:bg-sky-50 border-4 border-sky-200 hover:border-sky-400 border-b-[7px] rounded-3xl py-4 pl-14 pr-14 font-black text-2xl sm:text-3xl text-slate-800 shadow-sm cursor-pointer flex items-center justify-center';
+        btn.dataset.id = String(choice.id);
+        btn.dataset.name = choice.name;
+
+        const numTag = document.createElement('span');
+        numTag.className = 'absolute left-3.5 top-1/2 -translate-y-1/2 w-8 h-8 rounded-full bg-sky-100 border-2 border-sky-300 text-sky-900 text-sm font-black flex items-center justify-center';
+        numTag.textContent = String(idx + 1);
+
+        const label = document.createElement('span');
+        label.textContent = choice.name;
+
+        const miniSpeak = document.createElement('span');
+        miniSpeak.setAttribute('role', 'button');
+        miniSpeak.setAttribute('tabindex', '0');
+        miniSpeak.setAttribute('aria-label', `唸出${choice.name}`);
+        miniSpeak.className = 'mini-speak-btn absolute right-3 top-1/2 -translate-y-1/2 w-9 h-9 rounded-full bg-amber-100 hover:bg-amber-200 border-2 border-amber-300 text-amber-900 flex items-center justify-center transition-colors';
+        miniSpeak.innerHTML = `<svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon><path d="M15.54 8.46a5 5 0 0 1 0 7.07"></path></svg>`;
+        const readSingle = (e) => {
+          e.stopPropagation();
+          e.preventDefault();
+          sfxClick();
+          clearOptionHighlights();
+          btn.classList.add('option-reading');
+          speakText(choice.name);
+          readOptionTimers.push(setTimeout(() => btn.classList.remove('option-reading'), 1200));
+        };
+        miniSpeak.addEventListener('click', readSingle);
+        miniSpeak.addEventListener('keydown', (e) => {
+          if (e.key === 'Enter' || e.key === ' ') readSingle(e);
+        });
+
+        btn.appendChild(numTag);
+        btn.appendChild(label);
+        btn.appendChild(miniSpeak);
+        btn.addEventListener('click', () => handleAnswer(choice, btn, p));
+        optionsGrid.appendChild(btn);
+      });
+
+      nextBtn.textContent = currentIndex === 7 ? '看結果！' : '下一題';
+
+      // Auto-read clues softly
+      setTimeout(() => {
+        if (!questionSolved && quizScreen && !quizScreen.classList.contains('hidden')) {
+          readCurrentClues();
+        }
+      }, 280);
+    }
+
+    function readCurrentClues() {
+      const p = questions[currentIndex];
+      if (!p) return;
+      clearOptionHighlights();
+      const text = `第${currentIndex + 1}題。${p.clues.join(' ')} 請問牠是誰呢？`;
+      speakText(text);
+    }
+
+    function readCurrentOptions() {
+      const buttons = Array.from(document.querySelectorAll('.option-btn'));
+      if (!buttons.length || !soundEnabled) return;
+      stopSpeech();
+      ensureAudio();
+
+      try {
+        if (!('speechSynthesis' in window)) return;
+        const voices = window.speechSynthesis.getVoices();
+        const zhTwVoice = voices.find((v) => v.lang && v.lang.toLowerCase().includes('zh-tw'));
+        const zhVoice = voices.find((v) => v.lang && v.lang.toLowerCase().startsWith('zh'));
+
+        buttons.forEach((btn, idx) => {
+          const name = btn.dataset.name || btn.textContent;
+          const utter = new SpeechSynthesisUtterance(`第${idx + 1}個，${name}`);
+          utter.lang = 'zh-TW';
+          utter.rate = 0.9;
+          utter.pitch = 1.1;
+          if (zhTwVoice) utter.voice = zhTwVoice;
+          else if (zhVoice) utter.voice = zhVoice;
+
+          utter.onstart = () => {
+            document.querySelectorAll('.option-btn').forEach((b) => b.classList.remove('option-reading'));
+            btn.classList.add('option-reading');
+          };
+          utter.onend = () => {
+            btn.classList.remove('option-reading');
+          };
+          utter.onerror = () => {
+            btn.classList.remove('option-reading');
+          };
+          window.speechSynthesis.speak(utter);
+        });
+      } catch (e) {}
+    }
+
+    function revealShadow() {
+      if (questionSolved || shadowShown) return;
+      sfxClick();
+      shadowShown = true;
+      const p = questions[currentIndex];
+      mysteryCover.classList.add('hidden');
+      if (pokemonImg.dataset.failed === '1') {
+        showFallback(p, true);
+      } else {
+        pokemonImg.classList.remove('hidden', 'revealed');
+        pokemonImg.classList.add('silhouette');
+      }
+      shadowBtn.disabled = true;
+      shadowBtn.classList.add('opacity-50', 'cursor-not-allowed');
+      shadowBtn.textContent = '已偷看';
+    }
+
+    function fireConfetti() {
+      if (typeof confetti === 'function') {
+        confetti({
+          particleCount: 70,
+          spread: 68,
+          origin: { y: 0.62 }
+        });
+      }
+    }
+
+    function handleAnswer(choice, btn, target) {
+      if (questionSolved) return;
+      ensureAudio();
+
+      clearOptionHighlights();
+      if (choice.id === target.id) {
+        questionSolved = true;
+        firstTryResults[currentIndex] = currentWrongCount === 0;
+        sfxCorrect();
+        fireConfetti();
+
+        // Reveal artwork
+        mysteryCover.classList.add('hidden');
+        pokemonStage.classList.remove('border-dashed', 'border-amber-300');
+        pokemonStage.classList.add('border-solid', 'border-emerald-400', 'bg-white');
+        if (pokemonImg.dataset.failed === '1') {
+          pokemonImg.classList.add('hidden');
+          showFallback(target, false);
+        } else {
+          pokemonFallback.classList.add('hidden');
+          pokemonImg.classList.remove('hidden', 'silhouette');
+          pokemonImg.classList.add('revealed');
+        }
+
+        // Show generation & type badge
+        genBadge.textContent = `第 ${target.gen} 世代`;
+        genBadge.classList.remove('hidden');
+        typeBadge.className = `font-black px-3.5 py-1 rounded-full text-sm border-2 ${target.badgeClass}`;
+        typeBadge.textContent = target.type;
+        typeBadge.classList.remove('hidden');
+
+        // Style option buttons
+        document.querySelectorAll('.option-btn').forEach((b) => {
+          b.disabled = true;
+          b.classList.remove('cursor-pointer', 'hover:bg-sky-50', 'hover:border-sky-400');
+          if (b.dataset.id === String(target.id)) {
+            b.className = 'option-btn relative bg-emerald-400 border-4 border-emerald-600 border-b-[7px] rounded-3xl py-4 pl-14 pr-14 font-black text-2xl sm:text-3xl text-white shadow-md flex items-center justify-center scale-[1.03] transition-transform';
+          } else {
+            b.classList.add('opacity-40');
+          }
+        });
+
+        shadowBtn.disabled = true;
+        shadowBtn.classList.add('opacity-50', 'cursor-not-allowed');
+
+        feedbackBox.className = 'pop-in mt-1 rounded-2xl p-3.5 border-2 border-emerald-300 bg-emerald-50 text-emerald-900 font-black text-base sm:text-lg text-center';
+        feedbackBox.textContent = `答對了！就是${target.name}！${target.funFact}`;
+        feedbackBox.classList.remove('hidden');
+
+        renderProgress();
+        nextWrap.classList.remove('hidden');
+
+        speakText(`答對了！就是${target.name}！${target.funFact}`);
+      } else {
+        currentWrongCount += 1;
+        sfxWrong();
+        btn.disabled = true;
+        btn.classList.remove('cursor-pointer', 'hover:bg-sky-50', 'hover:border-sky-400', 'border-sky-200', 'bg-white');
+        btn.classList.add('shake-soft', 'bg-rose-50', 'border-rose-300', 'text-rose-400', 'opacity-70');
+        feedbackBox.className = 'pop-in mt-1 rounded-2xl p-3.5 border-2 border-rose-200 bg-rose-50 text-rose-800 font-black text-base sm:text-lg text-center';
+        feedbackBox.textContent = `不是${choice.name}喔，再試試看！`;
+        feedbackBox.classList.remove('hidden');
+        speakText(`不是${choice.name}喔，再試試看！`);
+      }
+    }
+
+    function showResults() {
+      const score = firstTryResults.filter((r) => r === true).length;
+      if (score > bestScore) {
+        bestScore = score;
+        try {
+          localStorage.setItem('pokemon_quiz_best_8', String(bestScore));
+        } catch (e) {}
+      }
+
+      finalScore.textContent = String(score);
+      if (score === 8) {
+        resultMessage.textContent = '太厲害了！每一隻寶可夢都第一次就猜對，是寶可夢大師！';
+      } else if (score >= 6) {
+        resultMessage.textContent = '好棒喔！認識好多好多寶可夢呢！';
+      } else {
+        resultMessage.textContent = '全部都猜完了！你認識了 8 隻可愛的寶可夢！';
+      }
+
+      collectionGrid.innerHTML = '';
+      questions.forEach((p) => {
+        const card = document.createElement('button');
+        card.type = 'button';
+        card.className = 'btn-bouncy bg-white hover:bg-amber-50 border-2 border-amber-200 rounded-2xl p-2.5 flex flex-col items-center shadow-sm cursor-pointer';
+
+        const imgWrap = document.createElement('div');
+        imgWrap.className = 'w-16 h-16 sm:w-20 sm:h-20 flex items-center justify-center mb-1';
+
+        const img = document.createElement('img');
+        img.src = ARTWORK_URL(p.id);
+        img.alt = p.name;
+        img.className = 'w-full h-full object-contain';
+        img.onerror = () => {
+          imgWrap.innerHTML = `<div class="w-14 h-14 rounded-full flex items-center justify-center font-black text-white text-xl" style="background:${p.color}">${p.name.slice(0, 1)}</div>`;
+        };
+        imgWrap.appendChild(img);
+
+        const nm = document.createElement('span');
+        nm.className = 'font-black text-slate-800 text-sm sm:text-base';
+        nm.textContent = p.name;
+
+        const genTag = document.createElement('span');
+        genTag.className = 'text-xs font-bold text-indigo-700 bg-indigo-50 px-2 py-0.5 rounded-full mt-1';
+        genTag.textContent = `第${p.gen}世代`;
+
+        card.appendChild(imgWrap);
+        card.appendChild(nm);
+        card.appendChild(genTag);
+        card.addEventListener('click', () => {
+          sfxClick();
+          speakText(`${p.name}！第${p.gen}世代，${p.type}`);
+        });
+        collectionGrid.appendChild(card);
+      });
+
+      showScreen('result');
+      sfxVictory();
+      fireConfetti();
+      setTimeout(() => fireConfetti(), 380);
+      speakText(`全部完成啦！第一次就答對${score}題，好棒喔！`);
+    }
+
+    // Event bindings
+    document.getElementById('start-btn').addEventListener('click', startGame);
+    document.getElementById('restart-btn').addEventListener('click', startGame);
+    document.getElementById('home-btn').addEventListener('click', () => {
+      sfxClick();
+      showScreen('welcome');
+    });
+    speakBtn.addEventListener('click', () => {
+      sfxClick();
+      readCurrentClues();
+    });
+    speakOptionsBtn.addEventListener('click', () => {
+      sfxClick();
+      readCurrentOptions();
+    });
+    shadowBtn.addEventListener('click', revealShadow);
+    nextBtn.addEventListener('click', () => {
+      sfxClick();
+      if (currentIndex < 7) {
+        currentIndex += 1;
+        loadQuestion();
+      } else {
+        showResults();
+      }
+    });
+    soundToggle.addEventListener('click', () => {
+      soundEnabled = !soundEnabled;
+      if (!soundEnabled) {
+        stopSpeech();
+        soundIconOn.classList.add('hidden');
+        soundIconOff.classList.remove('hidden');
+        soundLabel.textContent = '聲音關';
+      } else {
+        soundIconOn.classList.remove('hidden');
+        soundIconOff.classList.add('hidden');
+        soundLabel.textContent = '聲音開';
+        sfxClick();
+      }
+    });
+
+    // Init
+    updateBestScoreBadge();
+  </script>
+</body>
+</html>
