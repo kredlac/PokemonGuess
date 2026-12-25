@@ -313,6 +313,16 @@
             </button>
           </div>
 
+          <!-- In-game navigation -->
+          <div class="mt-5 pt-4 border-t-2 border-slate-100 grid grid-cols-2 gap-3">
+            <button type="button" id="quiz-home-btn" class="btn-bouncy w-full px-3 py-3 rounded-2xl bg-white hover:bg-sky-50 border-2 border-sky-200 text-sky-900 font-black text-base shadow-sm cursor-pointer">
+              回到首頁
+            </button>
+            <button type="button" id="quiz-restart-btn" class="btn-bouncy w-full px-3 py-3 rounded-2xl bg-amber-50 hover:bg-amber-100 border-2 border-amber-300 text-amber-900 font-black text-base shadow-sm cursor-pointer">
+              重來一次
+            </button>
+          </div>
+
         </div>
       </section>
 
@@ -335,9 +345,14 @@
         </div>
         <div id="collection-grid" class="grid grid-cols-2 sm:grid-cols-4 gap-3 mb-7"></div>
 
-        <button id="restart-btn" class="btn-bouncy w-full sm:w-auto px-10 py-4 rounded-3xl bg-gradient-to-b from-amber-300 to-amber-400 hover:from-amber-200 hover:to-amber-300 border-b-[6px] border-amber-600 text-slate-900 font-black text-2xl shadow-lg cursor-pointer">
-          再玩一次！
-        </button>
+        <div class="flex flex-col sm:flex-row justify-center gap-3">
+          <button type="button" id="restart-btn" class="btn-bouncy w-full sm:w-auto px-10 py-4 rounded-3xl bg-gradient-to-b from-amber-300 to-amber-400 hover:from-amber-200 hover:to-amber-300 border-b-[6px] border-amber-600 text-slate-900 font-black text-2xl shadow-lg cursor-pointer">
+            再玩一次！
+          </button>
+          <button type="button" id="result-home-btn" class="btn-bouncy w-full sm:w-auto px-10 py-4 rounded-3xl bg-white hover:bg-sky-50 border-2 border-sky-200 text-sky-900 font-black text-xl sm:text-2xl shadow-sm cursor-pointer">
+            回到首頁
+          </button>
+        </div>
       </section>
 
     </main>
@@ -1429,6 +1444,7 @@
       firstTryResults = new Array(8).fill(null);
       showScreen('quiz');
       loadQuestion();
+      window.scrollTo(0, 0);
     }
 
     function resetStageImage(p) {
@@ -1736,9 +1752,20 @@
     // Event bindings
     document.getElementById('start-btn').addEventListener('click', startGame);
     document.getElementById('restart-btn').addEventListener('click', startGame);
-    document.getElementById('home-btn').addEventListener('click', () => {
+    function goHome() {
+      if (!quizScreen.classList.contains('hidden') &&
+          !window.confirm('確定要回到首頁嗎？本局進度將不會保留。')) return;
       sfxClick();
       showScreen('welcome');
+      window.scrollTo(0, 0);
+    }
+    document.getElementById('home-btn').addEventListener('click', goHome);
+    document.getElementById('quiz-home-btn').addEventListener('click', goHome);
+    document.getElementById('result-home-btn').addEventListener('click', goHome);
+    document.getElementById('quiz-restart-btn').addEventListener('click', () => {
+      if (window.confirm('確定要重來一次嗎？將重新抽取 8 題，本局進度將不會保留。')) {
+        startGame();
+      }
     });
     speakBtn.addEventListener('click', () => {
       sfxClick();
@@ -1792,3 +1819,4 @@
   </script>
 </body>
 </html>
+
